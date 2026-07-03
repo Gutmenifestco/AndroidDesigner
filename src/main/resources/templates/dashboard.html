@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>UI Builder Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #f0f2f5;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 220px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .sidebar h3 {
+            margin-bottom: 10px;
+            font-size: 18px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+        }
+
+        .sidebar button {
+            background: #3498db;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .sidebar button:hover {
+            background: #2980b9;
+        }
+
+        /* Board */
+        .board {
+            flex: 1;
+            background: #f9f9f9;
+            border-left: 2px solid #ccc;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Device frame */
+        .device-frame {
+            background: white;
+            border: 3px solid #333;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Grid inside frame */
+        .grid {
+            display: grid;
+            height: 100%;
+            width: 100%;
+        }
+
+        .grid div {
+            border: 1px dashed #ddd;
+        }
+
+        /* Frame selection overlay */
+        .frame-selection {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .frame-box {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .frame-box h2 {
+            margin-bottom: 20px;
+        }
+
+        .frame-btn {
+            background: #4CAF50;
+            border: none;
+            padding: 12px 20px;
+            margin: 10px;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        .frame-btn:hover {
+            background: #388E3C;
+        }
+
+        /* Preview button */
+        .preview-btn {
+            padding: 10px 20px;
+            border: none;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        /* Components on board */
+        .component {
+            background: #3498db;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            text-align: center;
+            cursor: move;
+            position: absolute;
+            top: 20px;   /* default placement */
+            left: 20px;  /* default placement */
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        /* Special case for inputs so text is visible */
+        .component[type="text"],
+        .component[type="search"] {
+            background: #fff;
+            color: #000;
+            padding: 8px;
+            border: 1px solid #ccc;
+        }
+
+
+        /* Customize panel docked on right */
+        .customize-panel {
+            width: 300px;
+            background: #fff;
+            border-left: 2px solid #ccc;
+            padding: 20px;
+            box-shadow: -2px 0 6px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h3>Options</h3>
+        <button onclick="showFrameSelection()">Create Design</button>
+        <button onclick="toggleCustomizeShapes()">Customize Shapes</button>
+    </div>
+
+    <!-- Board area -->
+    <div id="board" class="board">
+        <!-- Device frame will appear here -->
+    </div>
+
+    <!-- Shape customization panel (dock on right side) -->
+    <div id="customizeShapes" class="customize-panel" style="display:none;">
+        <h2>Customize Shapes</h2>
+
+        <label>Select Shape:</label>
+        <select id="shapeType">
+            <option value="button">Button</option>
+            <option value="text">Text Field</option>
+            <option value="search">Search Bar</option>
+            <option value="box">Box</option>
+            <option value="list">List Item</option>
+        </select><br><br>
+
+        <label>Background Color:</label>
+        <input type="color" id="shapeColor" value="#3498db"><br><br>
+
+        <label>Border Radius:</label>
+        <input type="range" id="shapeRadius" min="0" max="30" value="6"><br><br>
+
+        <label>Font Size:</label>
+        <input type="number" id="shapeFont" min="10" max="30" value="14"><br><br>
+
+        <button onclick="previewShape()">Preview</button>
+        <button onclick="saveShape()">Save to Board</button>
+
+        <div id="previewArea" style="margin-top:20px;"></div>
+    </div>
+
+</div>
+
+<!-- Drag-drop library -->
+<script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+<script>
+    function showFrameSelection() {
+        // Show frame selection overlay
+        const frameBox = document.createElement("div");
+        frameBox.className = "frame-box";
+        frameBox.innerHTML = `
+            <h2>Select Frame</h2>
+            <button class="frame-btn" onclick="chooseFrame('phone')">📱 Phone</button>
+            <button class="frame-btn" onclick="chooseFrame('tablet')">💻 Tablet</button>
+        `;
+        const board = document.getElementById("board");
+        board.innerHTML = "";
+        board.appendChild(frameBox);
+    }
+
+    function chooseFrame(type) {
+        const board = document.getElementById("board");
+        board.innerHTML = ""; // clear old frame
+
+        const frame = document.createElement("div");
+        frame.className = "device-frame";
+
+        let rows = 24, cols = 12, width = "360px", height = "640px";
+        if (type === "tablet") {
+            rows = 24; cols = 18;
+            width = "768px"; height = "1024px";
+        }
+
+        frame.style.width = width;
+        frame.style.height = height;
+
+        const grid = document.createElement("div");
+        grid.className = "grid";
+        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+        for (let i = 0; i < rows * cols; i++) {
+            const cell = document.createElement("div");
+            grid.appendChild(cell);
+        }
+
+        frame.appendChild(grid);
+        board.appendChild(frame);
+    }
+
+    function toggleCustomizeShapes() {
+        const panel = document.getElementById("customizeShapes");
+        panel.style.display = (panel.style.display === "none") ? "block" : "none";
+    }
+
+    function previewShape() {
+    const type = document.getElementById("shapeType").value;
+    const color = document.getElementById("shapeColor").value;
+    const radius = document.getElementById("shapeRadius").value;
+    const fontSize = document.getElementById("shapeFont").value;
+
+    const preview = document.getElementById("previewArea");
+    preview.innerHTML = "";
+
+    let element;
+    if (type === "button") {
+        element = document.createElement("button");
+        element.textContent = "Custom Button";
+    } else if (type === "text") {
+        element = document.createElement("input");
+        element.type = "text";
+        element.placeholder = "Text Field";
+    } else if (type === "search") {
+        element = document.createElement("input");
+        element.type = "search";
+        element.placeholder = "Search Bar";
+    } else if (type === "box") {
+        element = document.createElement("div");
+        element.textContent = "Box";
+    } else if (type === "list") {
+        element = document.createElement("li");
+        element.textContent = "List Item";
+    }
+
+    element.style.backgroundColor = color;
+    element.style.borderRadius = radius + "px";
+    element.style.fontSize = fontSize + "px";
+    element.style.color = "white";
+    element.className = "preview-btn";
+
+    preview.appendChild(element);
+}
+
+    function saveShape() {
+    const type = document.getElementById("shapeType").value;
+    const color = document.getElementById("shapeColor").value;
+    const radius = document.getElementById("shapeRadius").value;
+    const fontSize = document.getElementById("shapeFont").value;
+
+    let comp;
+    if (type === "button") {
+        comp = document.createElement("button");
+        comp.textContent = "Custom Button";
+    } else if (type === "text") {
+        comp = document.createElement("input");
+        comp.type = "text";
+        comp.placeholder = "Text Field";
+    } else if (type === "search") {
+        comp = document.createElement("input");
+        comp.type = "search";
+        comp.placeholder = "Search Bar";
+    } else if (type === "box") {
+        comp = document.createElement("div");
+        comp.textContent = "Box";
+    } else if (type === "list") {
+        comp = document.createElement("ul");
+        const li = document.createElement("li");
+        li.textContent = "List Item";
+        comp.appendChild(li);
+    }
+
+    comp.className = "component";
+    comp.style.backgroundColor = color;
+    comp.style.borderRadius = radius + "px";
+    comp.style.fontSize = fontSize + "px";
+    comp.style.color = "white";
+
+    const frame = document.querySelector(".device-frame");
+    if (frame) {
+        frame.appendChild(comp);
+    } else {
+        alert("Please select a frame first!");
+        return;
+    }
+
+    interact(comp).draggable({
+        listeners: {
+            move(event) {
+                const target = event.target;
+                const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+                const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+
+                target.style.transform = `translate(${x}px, ${y}px)`;
+                target.setAttribute('data-x', x);
+                target.setAttribute('data-y', y);
+            }
+        }
+    });
+}
+
+</script>
+</body>
+</html>
